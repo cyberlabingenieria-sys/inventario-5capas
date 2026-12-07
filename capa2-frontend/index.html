@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Inventario de Laboratorio 5 Capas</title>
+<style>
+body { font-family: system-ui, sans-serif; background: #f1f5f9; color: #0f172a; margin: 0; padding: 20px; }
+.container { max-width: 900px; margin: auto; background: #fff; padding: 24px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+h1 { margin-top: 0; border-bottom: 2px solid #10b981; padding-bottom: 8px; }
+.badges { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; font-size: 12px; }
+.badge { background: #e0f2fe; color: #0369a1; padding: 4px 10px; border-radius: 12px; font-weight: bold; }
+form { display: grid; grid-template-columns: 2fr 1.5fr 1.5fr 1fr auto; gap: 8px; margin-bottom: 18px; }
+input, select, button { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 5px; font-size: 14px; }
+button { background: #10b981; color: white; border: none; font-weight: bold; cursor: pointer; }
+.btn-del { background: #ef4444; padding: 5px 10px; font-size: 12px; }
+table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+th, td { border: 1px solid #e2e8f0; padding: 10px; text-align: left; }
+th { background: #0f172a; color: white; }
+#alerta { padding: 10px; border-radius: 5px; margin-bottom: 12px; display: none; font-weight: bold; }
+.error { background: #fee2e2; color: #991b1b; border: 1px solid #f87171; }
+.ok { background: #dcfce7; color: #166534; border: 1px solid #4ade80; }
+</style>
+</head>
+<body>
+<div class="container">
+<h1>Inventario de Laboratorio (Arquitectura 5 Capas)</h1>
+<div class="badges">
+<span class="badge">Capa 1: Nginx Proxy</span>
+<span class="badge">Capa 2: Frontend HTML/JS</span>
+<span class="badge">Capa 3: FastAPI REST</span>
+<span class="badge">Capa 4: PostgreSQL</span>
+<span class="badge"><a href="/api/docs" target="_blank" style="color:inherit;">Swagger API &rarr;</a></span>
+</div>
+<div id="alerta"></div>
+<form id="formEquipo">
+<input type="text" id="nombre" placeholder="Nombre del equipo" required>
+<select id="categoria">
+<option value="Cómputo">Cómputo</option>
+<option value="Redes">Redes</option>
+<option value="Electrónica">Electrónica</option>
+</select>
+<input type="text" id="serie" placeholder="N° Serie único" required>
+<input type="number" id="cantidad" placeholder="Cant." min="0" value="1" required>
+<button type="submit">+ Registrar</button>
+</form>
+<table>
+<thead><tr><th>ID</th><th>Equipo</th><th>Categoría</th><th>Serie</th><th>Stock</th><th>Acción</th></tr></thead>
+<tbody id="tablaBody"></tbody>
+</table>
+</div>
+<script>
+const alerta = document.getElementById('alerta');
+function mostrarAlerta(msg, tipo) {
+  alerta.textContent = msg;
+  alerta.className = tipo;
+  alerta.style.display = 'block';
+  setTimeout(() => { alerta.style.display = 'none'; }, 5000);
+}
+
+async function cargarEquipos() {
+  try {
+    const res = await fetch('/api/equipos');
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Error al consultar API');
+    document.getElementById('tablaBody').innerHTML = data.map(e =>
+      `<tr><td>${e.id}</td><td>${e.nombre}</td><td>${e.categoria}</td><td><code>${e.serie}</code></td><td>${e.cantidad}</td><td><button class="btn-del" onclick="eliminar(${e.id})">Eliminar</button></td></tr>`
+    ).join('');
+  } catch (err) {
+    mostrarAlerta('Fallo de integración: ' + err.message, 'error');
+  }
+}
+
+document.getElementById('formEquipo').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const payload = {
+    nombre: document.getElementById('nombre').value,
+    categoria: document.getElementById('categoria').value,
+    serie: document.getElementById('serie').value,
+    cantidad: parseInt(document.getElementById('cantidad').value, 10)
+  };
+  const res = await fetch('/api/equipos', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (res.ok) {
+    mostrarAlerta('Equipo registrado.', 'ok');
+    e.target.reset();
+    cargarEquipos();
+  } else {
+    mostrarAlerta('Error: ' + (data.detail || 'No se pudo registrar'), 'error');
+  }
+});
+
+async function eliminar(id) {
+  const res = await fetch(`/api/equipos/${id}`, { method: 'DELETE' });
+  if (res.ok) {
+    mostrarAlerta('Equipo eliminado.', 'ok');
+    cargarEquipos();
+  }
+}
+
+cargarEquipos();
+</script>
+</body>
+</html>
