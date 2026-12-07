@@ -1,0 +1,60 @@
+services:
+  capa1-proxy:
+    build: ./capa1-proxy
+    container_name: capa1-proxy
+    ports:
+      - "80:80"
+    depends_on:
+      - capa2-frontend
+      - capa3-backend
+    networks:
+      - red-fis
+
+  capa2-frontend:
+    build: ./capa2-frontend
+    container_name: capa2-frontend
+    networks:
+      - red-fis
+
+  capa3-backend:
+    build: ./capa3-backend
+    container_name: capa3-backend
+    environment:
+      DB_HOST: capa4-db
+      DB_NAME: inventario_db
+      DB_USER: admin_fis
+      DB_PASS: ClaveSegura2026
+    depends_on:
+      - capa4-db
+    networks:
+      - red-fis
+
+  capa4-db:
+    image: postgres:15-alpine
+    container_name: capa4-db
+    environment:
+      POSTGRES_DB: inventario_db
+      POSTGRES_USER: admin_fis
+      POSTGRES_PASSWORD: ClaveSegura2026
+    volumes:
+      - ./capa4-db/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - datos_postgres:/var/lib/postgresql/data
+    networks:
+      - red-fis
+
+  capa5-monitor:
+    image: amir20/dozzle:latest
+    container_name: capa5-monitor
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - "9999:8080"
+    networks:
+      - red-fis
+
+networks:
+  red-fis:
+    driver: bridge
+
+volumes:
+  datos_postgres:
